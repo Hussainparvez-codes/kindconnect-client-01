@@ -82,7 +82,13 @@ export default function Navbar() {
     }
   };
 
+  // Profile Menu Links
   const profileLinks = [
+    {
+      name: "My Profile",
+      href: "/profile",
+      icon: User,
+    },
     {
       name: "Create Event",
       href: "/create-event",
