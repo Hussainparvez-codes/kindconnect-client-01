@@ -1,9 +1,9 @@
 
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   HeartHandshake,
   Users,
@@ -11,10 +11,12 @@ import {
   ArrowRight,
   MapPin,
   Mail,
+  Loader2,
 } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
-console.log("API URL:", API_URL);
+
 const features = [
   {
     icon: HeartHandshake,
@@ -60,8 +62,15 @@ const galleryImages = [
 ];
 
 export default function Home() {
+  const router = useRouter();
+  const { data: session } = authClient.useSession();
+
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [joiningId, setJoiningId] = useState("");
+  const [joinedEvents, setJoinedEvents] = useState({});
+  const [joinMessages, setJoinMessages] = useState({});
 
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -87,6 +96,119 @@ export default function Home() {
 
     fetchEvents();
   }, []);
+
+  // Fetch Already Joined Events
+  useEffect(() => {
+    const fetchJoinedEvents = async () => {
+      if (!session) {
+        setJoinedEvents({});
+        return;
+      }
+
+      try {
+        const tokenResponse = await authClient.token();
+        const token = tokenResponse?.data?.token;
+
+        if (!token) return;
+
+        const response = await fetch(`${API_URL}/api/joined-events`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+          const joinedMap = {};
+
+          (result.events || []).forEach((event) => {
+            joinedMap[event._id] = true;
+          });
+
+          setJoinedEvents(joinedMap);
+        }
+      } catch (error) {
+        console.error("Fetch Joined Events Error:", error);
+      }
+    };
+
+    fetchJoinedEvents();
+  }, [session]);
+
+  // Join Event - Same as Upcoming Events Page
+  const handleJoin = async (event) => {
+    if (!session) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      setJoiningId(event._id);
+
+      setJoinMessages((prev) => ({
+        ...prev,
+        [event._id]: "",
+      }));
+
+      const tokenResponse = await authClient.token();
+      const token = tokenResponse?.data?.token;
+
+      if (!token) {
+        throw new Error(
+          "Authentication token not found. Please login again."
+        );
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/events/${event._id}/join`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 409) {
+        setJoinedEvents((prev) => ({
+          ...prev,
+          [event._id]: true,
+        }));
+
+        setJoinMessages((prev) => ({
+          ...prev,
+          [event._id]: "You have already joined this event.",
+        }));
+
+        return;
+      }
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to join event");
+      }
+
+      setJoinedEvents((prev) => ({
+        ...prev,
+        [event._id]: true,
+      }));
+
+      setJoinMessages((prev) => ({
+        ...prev,
+        [event._id]: "Joined Successfully!",
+      }));
+    } catch (error) {
+      setJoinMessages((prev) => ({
+        ...prev,
+        [event._id]: error.message || "Unable to join event.",
+      }));
+    } finally {
+      setJoiningId("");
+    }
+  };
 
   // Newsletter Subscription
   const handleNewsletter = async (e) => {
@@ -314,13 +436,49 @@ export default function Home() {
                       </p>
                     </div>
 
-                    <Link
-                      href={`/events/${event._id}`}
-                      className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                    >
-                      View Details
-                      <ArrowRight size={17} />
-                    </Link>
+                    {/* View Details & Join */}
+                    <div className="mt-6 grid grid-cols-2 gap-3">
+                      <Link
+                        href={`/events/${event._id}`}
+                        className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                      >
+                        View Details
+                        <ArrowRight size={16} />
+                      </Link>
+
+                      <button
+                        onClick={() => handleJoin(event)}
+                        disabled={
+                          joiningId === event._id ||
+                          joinedEvents[event._id]
+                        }
+                        className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+                      >
+                        {joiningId === event._id ? (
+                          <Loader2
+                            size={17}
+                            className="animate-spin"
+                          />
+                        ) : (
+                          <Users size={17} />
+                        )}
+
+                        <span>
+                          {joiningId === event._id
+                            ? "Joining..."
+                            : joinedEvents[event._id]
+                            ? "Joined"
+                            : "Join"}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Join Message */}
+                    {joinMessages[event._id] && (
+                      <p className="mt-2 text-center text-sm text-green-600">
+                        {joinMessages[event._id]}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
