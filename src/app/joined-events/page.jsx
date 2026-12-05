@@ -25,6 +25,7 @@ export default function JoinedEventsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Fetch Joined Events
   const fetchJoinedEvents = useCallback(async () => {
     try {
       setLoading(true);
@@ -46,7 +47,9 @@ export default function JoinedEventsPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Joined events load করা যায়নি।");
+        throw new Error(
+          result.message || "Joined events load করা যায়নি।"
+        );
       }
 
       setEvents(result.events || []);
@@ -58,6 +61,7 @@ export default function JoinedEventsPage() {
     }
   }, []);
 
+  // Check Login and Load Events
   useEffect(() => {
     if (isPending) return;
 
@@ -69,6 +73,7 @@ export default function JoinedEventsPage() {
     fetchJoinedEvents();
   }, [session, isPending, router, fetchJoinedEvents]);
 
+  // Leave Event
   const handleLeaveEvent = async (event) => {
     const confirmed = window.confirm(
       `Are you sure you want to leave "${event.title}"?`
@@ -102,11 +107,15 @@ export default function JoinedEventsPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Event থেকে leave করা যায়নি।");
+        throw new Error(
+          result.message || "Event থেকে leave করা যায়নি।"
+        );
       }
 
       setEvents((previousEvents) =>
-        previousEvents.filter((item) => item._id !== event._id)
+        previousEvents.filter(
+          (item) => item._id !== event._id
+        )
       );
 
       setSuccess("You have successfully left the event!");
@@ -118,6 +127,7 @@ export default function JoinedEventsPage() {
     }
   };
 
+  // Loading State
   if (isPending || loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -129,11 +139,13 @@ export default function JoinedEventsPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="mx-auto max-w-6xl">
+
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">
             My Joined Events
           </h1>
+
           <p className="mt-2 text-gray-600">
             Manage all the events you have joined.
           </p>
@@ -167,7 +179,7 @@ export default function JoinedEventsPage() {
             </p>
 
             <Link
-              href="/events"
+              href="/upcoming-events"
               className="mt-6 inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 font-semibold text-white transition hover:bg-green-700"
             >
               Explore Events
@@ -175,17 +187,21 @@ export default function JoinedEventsPage() {
             </Link>
           </div>
         ) : (
+
+          /* Events Grid */
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => (
+
               <div
                 key={event._id}
                 className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
+
                 {/* Event Image */}
                 <div className="h-48 overflow-hidden bg-gray-100">
-                  {event.image ? (
+                  {event.thumbnail ? (
                     <img
-                      src={event.image}
+                      src={event.thumbnail}
                       alt={event.title}
                       className="h-full w-full object-cover"
                     />
@@ -198,40 +214,58 @@ export default function JoinedEventsPage() {
 
                 {/* Event Content */}
                 <div className="p-5">
-                  {event.category && (
+
+                  {/* Event Type */}
+                  {event.type && (
                     <span className="inline-block rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                      {event.category}
+                      {event.type}
                     </span>
                   )}
 
+                  {/* Event Title */}
                   <h2 className="mt-3 line-clamp-2 text-xl font-bold text-gray-900">
                     {event.title}
                   </h2>
 
+                  {/* Event Information */}
                   <div className="mt-4 space-y-3 text-sm text-gray-600">
+
+                    {/* Correct Date Field */}
                     <p className="flex items-center gap-2">
                       <CalendarDays
                         size={17}
                         className="shrink-0 text-green-600"
                       />
-                      {event.date
-                        ? new Date(event.date).toLocaleDateString()
+
+                      {event.eventDate
+                        ? new Date(event.eventDate).toLocaleDateString(
+                            "en-GB",
+                            {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            }
+                          )
                         : "Date not available"}
                     </p>
 
+                    {/* Location */}
                     <p className="flex items-center gap-2">
                       <MapPin
                         size={17}
                         className="shrink-0 text-green-600"
                       />
+
                       <span className="line-clamp-1">
                         {event.location || "Location not available"}
                       </span>
                     </p>
                   </div>
 
-                  {/* Buttons */}
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                  {/* Action Buttons */}
+                  <div className="mt-5 flex items-center gap-3">
+
+                    {/* View Details */}
                     <Link
                       href={`/events/${event._id}`}
                       className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700"
@@ -240,6 +274,7 @@ export default function JoinedEventsPage() {
                       <ArrowRight size={16} />
                     </Link>
 
+                    {/* Leave Event */}
                     <button
                       onClick={() => handleLeaveEvent(event)}
                       disabled={leavingId === event._id}
@@ -247,7 +282,10 @@ export default function JoinedEventsPage() {
                     >
                       {leavingId === event._id ? (
                         <>
-                          <Loader2 size={16} className="animate-spin" />
+                          <Loader2
+                            size={16}
+                            className="animate-spin"
+                          />
                           Leaving...
                         </>
                       ) : (
@@ -257,6 +295,7 @@ export default function JoinedEventsPage() {
                         </>
                       )}
                     </button>
+
                   </div>
                 </div>
               </div>
