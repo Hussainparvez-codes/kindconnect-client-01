@@ -19,7 +19,6 @@ import { authClient } from "@/lib/auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-// All available event categories
 const DEFAULT_CATEGORIES = [
   "Education",
   "Environment",
@@ -51,12 +50,11 @@ export default function UpcomingEventsPage() {
   const [joinedEvents, setJoinedEvents] = useState({});
   const [joinMessages, setJoinMessages] = useState({});
 
-  // Filter states
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortBy, setSortBy] = useState("latest");
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Fetch events
+  // Fetch all events
   useEffect(() => {
     const fetchEvents = async () => {
       try {
@@ -86,6 +84,63 @@ export default function UpcomingEventsPage() {
     fetchEvents();
   }, []);
 
+  // Restore Joined status after page load / refresh
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchJoinedEvents = async () => {
+      if (!session?.user) {
+        setJoinedEvents({});
+        return;
+      }
+
+      try {
+        const tokenResponse = await authClient.token();
+        const token = tokenResponse?.data?.token;
+
+        if (!token) return;
+
+        const response = await fetch(`${API_URL}/api/joined-events`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          console.error("Could not restore joined events:", response.status);
+          return;
+        }
+
+        const result = await response.json();
+
+        if (!cancelled && result.success && Array.isArray(result.events)) {
+          const joinedMap = {};
+
+          result.events.forEach((event) => {
+            const eventId =
+              typeof event === "string"
+                ? event
+                : event._id || event.eventId;
+
+            if (eventId) {
+              joinedMap[String(eventId)] = true;
+            }
+          });
+
+          setJoinedEvents(joinedMap);
+        }
+      } catch (err) {
+        console.error("Fetch Joined Events Error:", err);
+      }
+    };
+
+    fetchJoinedEvents();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
   // Categories with event counts
   const categories = useMemo(() => {
     const counts = {};
@@ -95,7 +150,6 @@ export default function UpcomingEventsPage() {
       counts[category] = (counts[category] || 0) + 1;
     });
 
-    // Include new custom categories automatically
     const extraCategories = Object.keys(counts).filter(
       (category) =>
         !DEFAULT_CATEGORIES.some(
@@ -104,10 +158,7 @@ export default function UpcomingEventsPage() {
         )
     );
 
-    const allCategories = [
-      ...DEFAULT_CATEGORIES,
-      ...extraCategories,
-    ];
+    const allCategories = [...DEFAULT_CATEGORIES, ...extraCategories];
 
     return [
       { name: "All", count: events.length },
@@ -130,9 +181,7 @@ export default function UpcomingEventsPage() {
     if (selectedCategory !== "All") {
       result = result.filter((event) => {
         const category = event.type?.trim() || "Other";
-        return (
-          category.toLowerCase() === selectedCategory.toLowerCase()
-        );
+        return category.toLowerCase() === selectedCategory.toLowerCase();
       });
     }
 
@@ -160,9 +209,9 @@ export default function UpcomingEventsPage() {
     return result;
   }, [events, selectedCategory, sortBy, searchTerm]);
 
-  // Join Event
+  // Join Event - same API and token method
   const handleJoin = async (event) => {
-    if (!session) {
+    if (!session?.user) {
       router.push("/login");
       return;
     }
@@ -178,7 +227,7 @@ export default function UpcomingEventsPage() {
       const tokenResponse = await authClient.token();
       const token = tokenResponse?.data?.token;
 
-      if (!token) {
+      if (tokenResponse?.error || !token) {
         throw new Error(
           "Authentication token not found. Please login again."
         );
@@ -259,7 +308,6 @@ export default function UpcomingEventsPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-5 py-12 dark:bg-slate-950">
       <div className="mx-auto max-w-6xl">
-
         {/* Header */}
         <div className="mb-10 flex flex-col items-center justify-between gap-5 sm:flex-row">
           <div className="text-center sm:text-left">
@@ -276,7 +324,6 @@ export default function UpcomingEventsPage() {
             </p>
           </div>
 
-          {/* Create Event */}
           <Link
             href="/create-event"
             className="flex shrink-0 items-center gap-2 rounded-xl bg-green-600 px-6 py-3 font-semibold text-white shadow-md transition hover:bg-green-700"
@@ -286,13 +333,10 @@ export default function UpcomingEventsPage() {
           </Link>
         </div>
 
-        {/* Loading */}
+        {/* Loading / Error */}
         {loading ? (
           <div className="flex justify-center py-20">
-            <Loader2
-              className="animate-spin text-green-600"
-              size={36}
-            />
+            <Loader2 className="animate-spin text-green-600" size={36} />
           </div>
         ) : error ? (
           <p className="py-12 text-center text-red-500">{error}</p>
@@ -302,7 +346,6 @@ export default function UpcomingEventsPage() {
             <section className="mb-8 rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="mb-4 flex items-center gap-2">
                 <Filter size={19} className="text-green-600" />
-
                 <h2 className="font-bold text-gray-900 dark:text-white">
                   Explore Event Categories
                 </h2>
@@ -312,9 +355,7 @@ export default function UpcomingEventsPage() {
                 {categories.map((category) => (
                   <button
                     key={category.name}
-                    onClick={() =>
-                      setSelectedCategory(category.name)
-                    }
+                    onClick={() => setSelectedCategory(category.name)}
                     className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition ${
                       selectedCategory === category.name
                         ? "border-green-600 bg-green-600 text-white"
@@ -322,7 +363,6 @@ export default function UpcomingEventsPage() {
                     }`}
                   >
                     {category.name}
-
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs ${
                         selectedCategory === category.name
@@ -337,8 +377,7 @@ export default function UpcomingEventsPage() {
               </div>
 
               <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-                Can't find your event category? Choose Other when
-                creating an event.
+                Can't find your event category? Choose Other when creating an event.
               </p>
             </section>
 
@@ -387,7 +426,9 @@ export default function UpcomingEventsPage() {
                 of {events.length} events
               </p>
 
-              {(selectedCategory !== "All" || searchTerm || sortBy !== "latest") && (
+              {(selectedCategory !== "All" ||
+                searchTerm ||
+                sortBy !== "latest") && (
                 <button
                   onClick={() => {
                     setSelectedCategory("All");
@@ -427,10 +468,7 @@ export default function UpcomingEventsPage() {
               </div>
             ) : filteredEvents.length === 0 ? (
               <div className="rounded-2xl bg-white p-12 text-center shadow-sm dark:bg-slate-900">
-                <Search
-                  className="mx-auto mb-4 text-gray-400"
-                  size={36}
-                />
+                <Search className="mx-auto mb-4 text-gray-400" size={36} />
 
                 <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
                   No Events Found
@@ -441,14 +479,12 @@ export default function UpcomingEventsPage() {
                 </p>
               </div>
             ) : (
-              /* Event Cards */
               <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredEvents.map((event) => (
                   <article
                     key={event._id}
                     className="overflow-hidden rounded-2xl bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:bg-slate-900"
                   >
-                    {/* Event Image */}
                     <img
                       src={event.thumbnail}
                       alt={event.title}
@@ -456,22 +492,18 @@ export default function UpcomingEventsPage() {
                     />
 
                     <div className="p-5">
-                      {/* Event Category */}
                       <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
                         {event.type || "Other"}
                       </span>
 
-                      {/* Event Title */}
                       <h2 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">
                         {event.title}
                       </h2>
 
-                      {/* Description */}
                       <p className="mt-2 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">
                         {event.description}
                       </p>
 
-                      {/* Event Information */}
                       <div className="mt-4 space-y-2 text-sm text-gray-500">
                         <p className="flex items-center gap-2">
                           <CalendarDays size={16} />
@@ -486,7 +518,6 @@ export default function UpcomingEventsPage() {
                         </p>
                       </div>
 
-                      {/* View Event */}
                       <Link
                         href={`/events/${event._id}`}
                         className="mt-5 block w-full rounded-lg bg-green-600 py-3 text-center font-semibold text-white transition hover:bg-green-700"
@@ -494,21 +525,17 @@ export default function UpcomingEventsPage() {
                         View Event
                       </Link>
 
-                      {/* Join & Share */}
                       <div className="mt-3 grid grid-cols-2 gap-3">
                         <button
                           onClick={() => handleJoin(event)}
                           disabled={
                             joiningId === event._id ||
-                            joinedEvents[event._id]
+                            !!joinedEvents[event._id]
                           }
                           className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
                         >
                           {joiningId === event._id ? (
-                            <Loader2
-                              size={18}
-                              className="animate-spin"
-                            />
+                            <Loader2 size={18} className="animate-spin" />
                           ) : (
                             <Users size={18} />
                           )}
@@ -531,7 +558,6 @@ export default function UpcomingEventsPage() {
                         </button>
                       </div>
 
-                      {/* Join Message */}
                       {joinMessages[event._id] && (
                         <p className="mt-2 text-center text-sm text-green-600">
                           {joinMessages[event._id]}

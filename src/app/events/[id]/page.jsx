@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -34,6 +35,8 @@ export default function EventDetailsPage() {
 
   // Fetch Event Details
   useEffect(() => {
+    let cancelled = false;
+
     const fetchEvent = async () => {
       try {
         const response = await fetch(`${API_URL}/api/events/${id}`);
@@ -43,16 +46,84 @@ export default function EventDetailsPage() {
           throw new Error(result.message || "Event not found");
         }
 
-        setEvent(result.event);
+        if (!cancelled) {
+          setEvent(result.event);
+        }
       } catch (err) {
-        setError(err.message || "Something went wrong");
+        if (!cancelled) {
+          setError(err.message || "Something went wrong");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     if (id) fetchEvent();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  // Restore Joined status after page load / refresh
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchJoinedStatus = async () => {
+      if (!session?.user || !id) {
+        setJoined(false);
+        setJoinMessage("");
+        return;
+      }
+
+      try {
+        const tokenResponse = await authClient.token();
+        const token = tokenResponse?.data?.token;
+
+        if (!token) return;
+
+        const response = await fetch(`${API_URL}/api/joined-events`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          console.error("Could not restore joined status:", response.status);
+          return;
+        }
+
+        const result = await response.json();
+
+        if (!cancelled && result.success && Array.isArray(result.events)) {
+          const alreadyJoined = result.events.some((item) => {
+            const eventId =
+              typeof item === "string"
+                ? item
+                : item._id || item.eventId;
+
+            return String(eventId) === String(id);
+          });
+
+          setJoined(alreadyJoined);
+
+          if (alreadyJoined) {
+            setJoinMessage("You have already joined this event.");
+          }
+        }
+      } catch (err) {
+        console.error("Fetch Joined Events Error:", err);
+      }
+    };
+
+    fetchJoinedStatus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session, id]);
 
   // Share Event
   const handleShare = async () => {
@@ -76,7 +147,7 @@ export default function EventDetailsPage() {
     }
   };
 
-  // Join Event
+  // Join Event - Same API and token method
   const handleJoin = async () => {
     setJoinMessage("");
     setJoinError("");
@@ -90,10 +161,12 @@ export default function EventDetailsPage() {
       setJoining(true);
 
       const tokenResponse = await authClient.token();
-      const token = tokenResponse.data?.token;
+      const token = tokenResponse?.data?.token;
 
-      if (tokenResponse.error || !token) {
-        throw new Error("Unable to get authentication token. Please login again.");
+      if (tokenResponse?.error || !token) {
+        throw new Error(
+          "Unable to get authentication token. Please login again."
+        );
       }
 
       const response = await fetch(
@@ -120,7 +193,9 @@ export default function EventDetailsPage() {
       }
 
       setJoined(true);
-      setJoinMessage(result.message || "You have successfully joined the event!");
+      setJoinMessage(
+        result.message || "You have successfully joined the event!"
+      );
     } catch (err) {
       setJoinError(err.message || "Something went wrong.");
     } finally {
@@ -160,7 +235,6 @@ export default function EventDetailsPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-5 py-12 dark:bg-slate-950">
       <div className="mx-auto max-w-5xl">
-
         <Link
           href="/upcoming-events"
           className="mb-7 inline-flex items-center gap-2 text-green-600 hover:underline"
@@ -170,7 +244,6 @@ export default function EventDetailsPage() {
         </Link>
 
         <article className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-slate-900">
-
           <img
             src={event.thumbnail}
             alt={event.title}
@@ -178,7 +251,6 @@ export default function EventDetailsPage() {
           />
 
           <div className="p-6 md:p-10">
-
             <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">
               {event.type}
             </span>
@@ -188,7 +260,6 @@ export default function EventDetailsPage() {
             </h1>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-
               <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-4 dark:bg-slate-800">
                 <CalendarDays className="text-green-600" />
                 <div>
@@ -220,7 +291,6 @@ export default function EventDetailsPage() {
                   </p>
                 </div>
               </div>
-
             </div>
 
             <div className="mt-9">
@@ -250,7 +320,6 @@ export default function EventDetailsPage() {
 
             {/* Action Buttons */}
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-
               <button
                 type="button"
                 onClick={handleShare}
@@ -280,9 +349,7 @@ export default function EventDetailsPage() {
                   "Join Event"
                 )}
               </button>
-
             </div>
-
           </div>
         </article>
       </div>
