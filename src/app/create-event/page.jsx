@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -10,10 +11,30 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Tag,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+const EVENT_CATEGORIES = [
+  "Education",
+  "Environment",
+  "Health",
+  "Blood Donation",
+  "Technology",
+  "Sports",
+  "Arts & Culture",
+  "Animal Welfare",
+  "Social Work",
+  "Community Development",
+  "Disaster Relief",
+  "Fundraising",
+  "Youth Development",
+  "Women Empowerment",
+  "Human Rights",
+  "Other",
+];
 
 export default function CreateEventPage() {
   const router = useRouter();
@@ -22,21 +43,28 @@ export default function CreateEventPage() {
     title: "",
     description: "",
     type: "",
+    customType: "",
     thumbnail: "",
     location: "",
     eventDate: "",
   });
 
   const [loading, setLoading] = useState(false);
+
   const [message, setMessage] = useState({
     type: "",
     text: "",
   });
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData((previous) => ({
       ...previous,
-      [e.target.name]: e.target.value,
+      [name]: value,
+      ...(name === "type" && value !== "Other"
+        ? { customType: "" }
+        : {}),
     }));
 
     setMessage({ type: "", text: "" });
@@ -54,7 +82,23 @@ export default function CreateEventPage() {
       return;
     }
 
-    if (new Date(`${formData.eventDate}T00:00:00`) <= new Date(new Date().toDateString())) {
+    const finalType =
+      formData.type === "Other"
+        ? formData.customType.trim()
+        : formData.type;
+
+    if (!finalType) {
+      setMessage({
+        type: "error",
+        text: "Please select or enter an event category.",
+      });
+      return;
+    }
+
+    if (
+      new Date(`${formData.eventDate}T00:00:00`) <=
+      new Date(new Date().toDateString())
+    ) {
       setMessage({
         type: "error",
         text: "Please select a future event date.",
@@ -69,8 +113,20 @@ export default function CreateEventPage() {
       const tokenResponse = await authClient.token();
 
       if (tokenResponse.error || !tokenResponse.data?.token) {
-        throw new Error("Authentication failed. Please login again.");
+        throw new Error(
+          "Authentication failed. Please login again."
+        );
       }
+
+      // Prepare event data
+      const eventData = {
+        title: formData.title,
+        description: formData.description,
+        type: finalType,
+        thumbnail: formData.thumbnail,
+        location: formData.location,
+        eventDate: formData.eventDate,
+      };
 
       // Send event data to Express API
       const response = await fetch(`${API_URL}/api/events`, {
@@ -79,13 +135,15 @@ export default function CreateEventPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${tokenResponse.data.token}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(eventData),
       });
 
       const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(result.message || "Failed to create event.");
+      if (!response.ok || result.success === false) {
+        throw new Error(
+          result.message || "Failed to create event."
+        );
       }
 
       setMessage({
@@ -97,6 +155,7 @@ export default function CreateEventPage() {
         title: "",
         description: "",
         type: "",
+        customType: "",
         thumbnail: "",
         location: "",
         eventDate: "",
@@ -110,7 +169,9 @@ export default function CreateEventPage() {
 
       setMessage({
         type: "error",
-        text: error.message || "Something went wrong. Please try again.",
+        text:
+          error.message ||
+          "Something went wrong. Please try again.",
       });
     } finally {
       setLoading(false);
@@ -120,6 +181,8 @@ export default function CreateEventPage() {
   return (
     <section className="min-h-screen bg-gray-50 px-4 py-12 dark:bg-slate-950 sm:px-6">
       <div className="mx-auto max-w-3xl">
+
+        {/* Header */}
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40">
             <PlusCircle size={28} />
@@ -134,8 +197,10 @@ export default function CreateEventPage() {
           </p>
         </div>
 
+        {/* Form Card */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-slate-900 sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
+
             {/* Event Title */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
@@ -172,10 +237,11 @@ export default function CreateEventPage() {
               />
             </div>
 
-            {/* Event Type */}
+            {/* Event Category */}
             <div>
-              <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
-                Event Type
+              <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                <Tag size={17} className="text-emerald-600" />
+                Event Category
               </label>
 
               <select
@@ -183,15 +249,40 @@ export default function CreateEventPage() {
                 value={formData.type}
                 onChange={handleChange}
                 required
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 dark:border-gray-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-gray-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="">Select event type</option>
-                <option value="Environment">Environment</option>
-                <option value="Education">Education</option>
-                <option value="Health">Health</option>
-                <option value="Community">Community Service</option>
-                <option value="Charity">Charity</option>
+                <option value="">Select event category</option>
+
+                {EVENT_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
               </select>
+
+              {/* Custom Category */}
+              {formData.type === "Other" && (
+                <div className="mt-4">
+                  <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
+                    Enter Your Event Category
+                  </label>
+
+                  <input
+                    type="text"
+                    name="customType"
+                    value={formData.customType}
+                    onChange={handleChange}
+                    placeholder="Example: Food Distribution, Road Safety..."
+                    maxLength={50}
+                    required
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-gray-700 dark:bg-slate-800 dark:text-white"
+                  />
+
+                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    Enter any category that is not listed above.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Thumbnail */}
@@ -220,6 +311,8 @@ export default function CreateEventPage() {
 
             {/* Location and Date */}
             <div className="grid gap-6 sm:grid-cols-2">
+
+              {/* Location */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
                   Location
@@ -243,6 +336,7 @@ export default function CreateEventPage() {
                 </div>
               </div>
 
+              {/* Event Date */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">
                   Event Date
