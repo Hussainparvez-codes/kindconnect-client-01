@@ -11,7 +11,6 @@ import {
   ArrowRight,
   LogOut,
 } from "lucide-react";
-
 import { authClient } from "@/lib/auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -26,10 +25,6 @@ export default function JoinedEventsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // ======================================
-  // FETCH MY JOINED EVENTS
-  // ======================================
-
   const fetchJoinedEvents = useCallback(async () => {
     try {
       setLoading(true);
@@ -38,53 +33,41 @@ export default function JoinedEventsPage() {
       const tokenResponse = await authClient.token();
       const token = tokenResponse?.data?.token;
 
-      if (tokenResponse?.error || !token) {
+      if (!token) {
         throw new Error("Authentication token পাওয়া যায়নি।");
       }
 
-      const response = await fetch(
-        `${API_URL}/api/joined-events`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/api/joined-events`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Failed to load joined events."
-        );
+        throw new Error(result.message || "Joined events load করা যায়নি।");
       }
 
       setEvents(result.events || []);
     } catch (err) {
+      console.error("Fetch Joined Events Error:", err);
       setError(err.message || "Something went wrong.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // ======================================
-  // AUTHENTICATION & INITIAL FETCH
-  // ======================================
-
   useEffect(() => {
     if (isPending) return;
 
-    if (!session?.user) {
+    if (!session) {
       router.push("/login");
       return;
     }
 
     fetchJoinedEvents();
   }, [session, isPending, router, fetchJoinedEvents]);
-
-  // ======================================
-  // LEAVE EVENT
-  // ======================================
 
   const handleLeaveEvent = async (event) => {
     const confirmed = window.confirm(
@@ -101,7 +84,7 @@ export default function JoinedEventsPage() {
       const tokenResponse = await authClient.token();
       const token = tokenResponse?.data?.token;
 
-      if (tokenResponse?.error || !token) {
+      if (!token) {
         throw new Error("Authentication token পাওয়া যায়নি।");
       }
 
@@ -119,87 +102,72 @@ export default function JoinedEventsPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Failed to leave event."
-        );
+        throw new Error(result.message || "Event থেকে leave করা যায়নি।");
       }
 
-      // Remove event from the current page
       setEvents((previousEvents) =>
-        previousEvents.filter(
-          (item) => item._id !== event._id
-        )
+        previousEvents.filter((item) => item._id !== event._id)
       );
 
       setSuccess("You have successfully left the event!");
     } catch (err) {
+      console.error("Leave Event Error:", err);
       setError(err.message || "Something went wrong.");
     } finally {
       setLeavingId(null);
     }
   };
 
-  // ======================================
-  // LOADING
-  // ======================================
-
   if (isPending || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2
-          className="animate-spin text-green-600"
-          size={36}
-        />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-green-600" />
       </div>
     );
   }
 
-  // ======================================
-  // PAGE UI
-  // ======================================
-
   return (
-    <main className="min-h-screen bg-gray-50 px-5 py-12 dark:bg-slate-950">
+    <main className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="mx-auto max-w-6xl">
-
-        {/* PAGE HEADER */}
+        {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-3xl font-bold text-gray-900">
             My Joined Events
           </h1>
-
-          <p className="mt-2 text-gray-500 dark:text-gray-400">
-            Events you have joined.
+          <p className="mt-2 text-gray-600">
+            Manage all the events you have joined.
           </p>
         </div>
 
-        {/* SUCCESS MESSAGE */}
+        {/* Success Message */}
         {success && (
-          <div className="mb-6 rounded-xl bg-green-50 p-4 text-green-700 dark:bg-green-950 dark:text-green-300">
+          <div className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
             {success}
           </div>
         )}
 
-        {/* ERROR MESSAGE */}
+        {/* Error Message */}
         {error && (
-          <div className="mb-6 rounded-xl bg-red-50 p-5 text-red-600 dark:bg-red-950 dark:text-red-300">
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        {/* EMPTY STATE */}
+        {/* Empty State */}
         {events.length === 0 ? (
-          <div className="rounded-2xl bg-white p-10 text-center shadow-sm dark:bg-slate-900">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-              No Joined Events Yet!
+          <div className="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center shadow-sm">
+            <div className="mb-4 text-5xl">📅</div>
+
+            <h2 className="text-xl font-bold text-gray-800">
+              No Joined Events Yet
             </h2>
 
-            <p className="mt-3 text-gray-500 dark:text-gray-400">
-              You haven't joined any events yet.
+            <p className="mt-2 text-gray-500">
+              You have not joined any events yet.
             </p>
 
             <Link
-              href="/upcoming-events"
+              href="/events"
               className="mt-6 inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 font-semibold text-white transition hover:bg-green-700"
             >
               Explore Events
@@ -207,81 +175,91 @@ export default function JoinedEventsPage() {
             </Link>
           </div>
         ) : (
-
-          /* JOINED EVENTS GRID */
-
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => (
-              <article
+              <div
                 key={event._id}
-                className="overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md dark:bg-slate-900"
+                className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
+                {/* Event Image */}
+                <div className="h-48 overflow-hidden bg-gray-100">
+                  {event.image ? (
+                    <img
+                      src={event.image}
+                      alt={event.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-5xl">
+                      🤝
+                    </div>
+                  )}
+                </div>
 
-                {/* EVENT IMAGE */}
-                <img
-                  src={event.thumbnail}
-                  alt={event.title}
-                  className="h-48 w-full object-cover"
-                />
-
+                {/* Event Content */}
                 <div className="p-5">
+                  {event.category && (
+                    <span className="inline-block rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                      {event.category}
+                    </span>
+                  )}
 
-                  {/* EVENT TYPE */}
-                  <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
-                    {event.type}
-                  </span>
-
-                  {/* EVENT TITLE */}
-                  <h2 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">
+                  <h2 className="mt-3 line-clamp-2 text-xl font-bold text-gray-900">
                     {event.title}
                   </h2>
 
-                  {/* EVENT DATE */}
-                  <p className="mt-3 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                    <CalendarDays size={17} />
-                    {event.eventDate}
-                  </p>
+                  <div className="mt-4 space-y-3 text-sm text-gray-600">
+                    <p className="flex items-center gap-2">
+                      <CalendarDays
+                        size={17}
+                        className="shrink-0 text-green-600"
+                      />
+                      {event.date
+                        ? new Date(event.date).toLocaleDateString()
+                        : "Date not available"}
+                    </p>
 
-                  {/* EVENT LOCATION */}
-                  <p className="mt-2 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                    <MapPin size={17} />
-                    {event.location}
-                  </p>
+                    <p className="flex items-center gap-2">
+                      <MapPin
+                        size={17}
+                        className="shrink-0 text-green-600"
+                      />
+                      <span className="line-clamp-1">
+                        {event.location || "Location not available"}
+                      </span>
+                    </p>
+                  </div>
 
-                  {/* VIEW DETAILS BUTTON */}
-                  <Link
-                    href={`/events/${event._id}`}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 py-3 font-semibold text-white transition hover:bg-green-700"
-                  >
-                    View Details
-                    <ArrowRight size={18} />
-                  </Link>
+                  {/* Buttons */}
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <Link
+                      href={`/events/${event._id}`}
+                      className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700"
+                    >
+                      View Details
+                      <ArrowRight size={16} />
+                    </Link>
 
-                  {/* LEAVE EVENT BUTTON */}
-                  <button
-                    type="button"
-                    onClick={() => handleLeaveEvent(event)}
-                    disabled={leavingId === event._id}
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 py-3 font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950"
-                  >
-                    {leavingId === event._id ? (
-                      <>
-                        <Loader2
-                          size={18}
-                          className="animate-spin"
-                        />
-                        Leaving...
-                      </>
-                    ) : (
-                      <>
-                        <LogOut size={18} />
-                        Leave Event
-                      </>
-                    )}
-                  </button>
-
+                    <button
+                      onClick={() => handleLeaveEvent(event)}
+                      disabled={leavingId === event._id}
+                      className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {leavingId === event._id ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          Leaving...
+                        </>
+                      ) : (
+                        <>
+                          <LogOut size={16} />
+                          Leave Event
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </article>
+              </div>
             ))}
           </div>
         )}
